@@ -37,25 +37,23 @@ uvicorn app.main:app --reload --port 8000
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
-| GET | `/magic/cards` | Listar todas las cartas Magic |
-| GET | `/magic/cards/{id}` | Ver carta Magic por ID |
-| POST | `/magic/cards` | Agregar carta Magic (consulta Scryfall) |
-| PUT | `/magic/cards/{id}` | Actualizar cantidad/nombre |
-| DELETE | `/magic/cards/{id}` | Eliminar carta Magic |
+| GET | `/cards/magic` | Buscar cartas Magic (query param: `?name=`) |
+| POST | `/cards/magic` | Agregar carta Magic — verifica en Scryfall |
+| PATCH | `/cards/magic/{id}` | Actualizar cantidad |
+| DELETE | `/cards/magic/{id}` | Eliminar carta Magic |
+| POST | `/cards/magic/import` | Importar lista de cartas (sin verificación externa) |
+| GET | `/cards/magic/export` | Exportar toda la colección Magic |
 
 ## Endpoints Pokemon
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
-| GET | `/pokemon/cards` | Listar todas las cartas Pokemon |
-| GET | `/pokemon/cards/{id}` | Ver carta Pokemon por ID |
-| POST | `/pokemon/cards` | Agregar carta Pokemon |
-| PUT | `/pokemon/cards/{id}` | Actualizar cantidad/nombre/set/number |
-| DELETE | `/pokemon/cards/{id}` | Eliminar carta Pokemon |
-
-## Base de Datos
-
-- **PostgreSQL** (Neon) - Persistente en la nube
+| GET | `/cards/pokemon` | Buscar cartas Pokemon (query params: `?name=`, `?card_set=`, `?card_number=`) |
+| POST | `/cards/pokemon` | Agregar carta Pokemon — verifica en Pokemon TCG API |
+| PATCH | `/cards/pokemon/{id}` | Actualizar cantidad |
+| DELETE | `/cards/pokemon/{id}` | Eliminar carta Pokemon |
+| POST | `/cards/pokemon/import` | Importar lista de cartas (sin verificación externa) |
+| GET | `/cards/pokemon/export` | Exportar toda la colección Pokemon |
 
 ## Modelos
 
@@ -66,9 +64,6 @@ uvicorn app.main:app --reload --port 8000
 | id | Integer | PK auto-increment |
 | name | String | Nombre de la carta |
 | quantity | Integer | Cantidad poseída |
-| scryfall_id | String | ID de Scryfall |
-| is_legal_in_pauper | Boolean | Legalidad en Pauper |
-| created_at | DateTime | Fecha de creación |
 
 ### PokemonCard
 
@@ -77,63 +72,110 @@ uvicorn app.main:app --reload --port 8000
 | id | Integer | PK auto-increment |
 | name | String | Nombre de la carta |
 | quantity | Integer | Cantidad poseída |
-| set | String | Código del set (ej: "xy1", "TWM") |
-| number | String | Número en el set |
-| ptcgio_id | String | ID de Pokemon TCG API |
-| created_at | DateTime | Fecha de creación |
+| card_set | String | Código del set (ej: `xy1`, `TWM`) |
+| card_number | String | Número en el set |
 
 ## Ejemplos de uso
 
 ### Agregar carta Magic
 
-```bash
-curl -X POST "http://localhost:8000/magic/cards" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "Lightning Bolt", "quantity": 3}'
+```http
+POST http://localhost:8000/cards/magic
+Content-Type: application/json
+
+{
+  "name": "Lightning Bolt",
+  "quantity": 3
+}
 ```
 
 ### Agregar carta Pokemon
 
-```bash
-curl -X POST "http://localhost:8000/pokemon/cards" \
-  -H "Content-Type: application/json" \
-  -d '{"name": "Pikachu", "quantity": 1, "set": "xy1", "number": "11"}'
+```http
+POST http://localhost:8000/cards/pokemon
+Content-Type: application/json
+
+{
+  "name": "Pikachu",
+  "quantity": 1,
+  "card_set": "xy1",
+  "card_number": "11"
+}
 ```
 
-### Listar colección Magic
+### Buscar cartas Magic por nombre
 
-```bash
-curl "http://localhost:8000/magic/cards"
+```http
+GET http://localhost:8000/cards/magic?name=lightning
 ```
 
-### Listar colección Pokemon
+### Buscar cartas Pokemon por set
 
-```bash
-curl "http://localhost:8000/pokemon/cards"
+```http
+GET http://localhost:8000/cards/pokemon?card_set=xy1
 ```
 
 ### Actualizar cantidad
 
-```bash
-curl -X PUT "http://localhost:8000/magic/cards/1" \
-  -H "Content-Type: application/json" \
-  -d '{"quantity": 5}'
+```http
+PATCH http://localhost:8000/cards/magic/1
+Content-Type: application/json
+
+{
+  "quantity": 5
+}
 ```
 
 ### Eliminar carta
 
-```bash
-curl -X DELETE "http://localhost:8000/magic/cards/1"
+```http
+DELETE http://localhost:8000/cards/magic/1
+```
+
+### Importar colección Magic
+
+```http
+POST http://localhost:8000/cards/magic/import
+Content-Type: application/json
+
+[
+  {"name": "Lightning Bolt", "quantity": 4},
+  {"name": "Counterspell", "quantity": 2}
+]
+```
+
+Respuesta:
+```json
+{
+  "inserted": 2,
+  "skipped": 0,
+  "cards": [...]
+}
+```
+
+### Importar colección Pokemon
+
+```http
+POST http://localhost:8000/cards/pokemon/import
+Content-Type: application/json
+
+[
+  {"name": "Pikachu", "quantity": 1, "card_set": "xy1", "card_number": "11"}
+]
+```
+
+### Exportar colección
+
+```http
+GET http://localhost:8000/cards/magic/export
+```
+
+```http
+GET http://localhost:8000/cards/pokemon/export
 ```
 
 ## Health check
 
-```bash
-curl "http://localhost:8000/health"
+```http
+GET http://localhost:8000/health
 ```
-
-## Futuro
-
-- [ ] Autenticación
-- [ ] Historial de cambios
-- [ ] Importar/Exportar colección

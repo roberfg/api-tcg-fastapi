@@ -1,0 +1,94 @@
+### Health check
+GET http://localhost:8000/health
+
+
+# ==================== MAGIC ====================
+
+### Buscar cartas Magic (todas)
+GET http://localhost:8000/cards/magic
+
+### Buscar cartas Magic por nombre
+GET http://localhost:8000/cards/magic?name=lightning
+
+### Agregar carta Magic
+POST http://localhost:8000/cards/magic
+Content-Type: application/json
+
+{
+  "name": "Lightning Bolt",
+  "quantity": 4
+}
+
+### Actualizar cantidad de carta Magic
+PATCH http://localhost:8000/cards/magic/1
+Content-Type: application/json
+
+{
+  "quantity": 5
+}
+
+### Eliminar carta Magic
+DELETE http://localhost:8000/cards/magic/1
+
+### Importar colección Magic
+POST http://localhost:8000/cards/magic/import
+Content-Type: application/json
+
+[
+  {"name": "Lightning Bolt", "quantity": 4},
+  {"name": "Counterspell", "quantity": 2},
+  {"name": "Dark Ritual", "quantity": 4}
+]
+
+### Exportar colección Magic
+GET http://localhost:8000/cards/magic/export
+
+
+# ==================== POKEMON ====================
+
+### Buscar cartas Pokemon (todas)
+GET http://localhost:8000/cards/pokemon
+
+### Buscar cartas Pokemon por nombre
+GET http://localhost:8000/cards/pokemon?name=pikachu
+
+### Buscar cartas Pokemon por set
+GET http://localhost:8000/cards/pokemon?card_set=xy1
+
+### Buscar cartas Pokemon por nombre y set
+GET http://localhost:8000/cards/pokemon?name=pikachu&card_set=xy1
+
+### Agregar carta Pokemon
+POST http://localhost:8000/cards/pokemon
+Content-Type: application/json
+
+{
+  "name": "Pikachu",
+  "quantity": 1,
+  "card_set": "xy1",
+  "card_number": "11"
+}
+
+### Actualizar cantidad de carta Pokemon
+PATCH http://localhost:8000/cards/pokemon/1
+Content-Type: application/json
+
+{
+  "quantity": 3
+}
+
+### Eliminar carta Pokemon
+DELETE http://localhost:8000/cards/pokemon/1
+
+### Importar colección Pokemon
+POST http://localhost:8000/cards/pokemon/import
+Content-Type: application/json
+
+[
+  {"name": "Pikachu", "quantity": 1, "card_set": "xy1", "card_number": "11"},
+  {"name": "Charizard", "quantity": 1, "card_set": "base1", "card_number": "4"},
+  {"name": "Mewtwo", "quantity": 2, "card_set": "base1", "card_number": "10"}
+]
+
+### Exportar colección Pokemon
+GET http://localhost:8000/cards/pokemon/export
