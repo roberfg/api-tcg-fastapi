@@ -52,7 +52,22 @@ POKEMON_TCG_BASE = "https://api.pokemontcg.io/v2"
 
 async def get_card_info_from_pokemon_tcg(card_name: str, set_code: str, number: str) -> dict:
     async with httpx.AsyncClient() as client:
-        query = f'name:"{card_name}" set.ptcgoCode:{set_code} number:{number}'
+        # Step 1: resolve ptcgoCode → set.id (same approach as webapp)
+        set_id = None
+        set_response = await client.get(
+            f"{POKEMON_TCG_BASE}/sets",
+            params={"q": f"ptcgoCode:{set_code}", "pageSize": 1}
+        )
+        if set_response.status_code == 200:
+            set_data = set_response.json()
+            if set_data.get("data") and len(set_data["data"]) > 0:
+                set_id = set_data["data"][0]["id"]
+
+        # Step 2: search card using set.id (set.ptcgoCode is not supported in /cards)
+        if set_id:
+            query = f'name:"{card_name}" set.id:{set_id} number:{number}'
+        else:
+            query = f'name:"{card_name}" number:{number}'
 
         response = await client.get(
             f"{POKEMON_TCG_BASE}/cards",

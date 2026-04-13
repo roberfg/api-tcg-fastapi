@@ -63,10 +63,10 @@ POST http://localhost:8000/cards/pokemon
 Content-Type: application/json
 
 {
-  "name": "Pikachu",
+  "name": "charmander",
   "quantity": 1,
-  "card_set": "xy1",
-  "card_number": "11"
+  "card_set": "mew",
+  "card_number": "4"
 }
 
 ### Actualizar cantidad de carta Pokemon
