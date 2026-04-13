@@ -11,15 +11,20 @@ class MagicCardCreate(MagicCardBase):
     pass
 
 
-class MagicCardUpdate(BaseModel):
-    quantity: int | None = None
-    name: str | None = None
+class MagicCardQuantityUpdate(BaseModel):
+    quantity: int
 
 
 class MagicCardResponse(MagicCardBase):
     id: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class MagicImportResult(BaseModel):
+    inserted: int
+    skipped: int
+    cards: list[MagicCardResponse]
 
 
 # ==================== POKEMON CARDS ====================
@@ -34,14 +39,17 @@ class PokemonCardCreate(PokemonCardBase):
     pass
 
 
-class PokemonCardUpdate(BaseModel):
-    quantity: int | None = None
-    name: str | None = None
-    card_set: str | None = None
-    card_number: str | None = None
+class PokemonCardQuantityUpdate(BaseModel):
+    quantity: int
 
 
 class PokemonCardResponse(PokemonCardBase):
     id: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PokemonImportResult(BaseModel):
+    inserted: int
+    skipped: int
+    cards: list[PokemonCardResponse]

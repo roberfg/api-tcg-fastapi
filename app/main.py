@@ -5,8 +5,8 @@ import httpx
 from app.database import engine, get_db, Base
 from app.models import MagicCard, PokemonCard
 from app.schemas import (
-    MagicCardCreate, MagicCardUpdate, MagicCardResponse,
-    PokemonCardCreate, PokemonCardUpdate, PokemonCardResponse
+    MagicCardCreate, MagicCardQuantityUpdate, MagicCardResponse, MagicImportResult,
+    PokemonCardCreate, PokemonCardQuantityUpdate, PokemonCardResponse, PokemonImportResult,
 )
 
 app = FastAPI(title="TCG API", description="API para gestionar colección de cartas TCG")
@@ -80,21 +80,15 @@ async def get_card_info_from_pokemon_tcg(card_name: str, set_code: str, number: 
 
 # ==================== MAGIC CARDS ====================
 
-@app.get("/magic/cards", response_model=list[MagicCardResponse])
-def get_magic_cards(db: Session = Depends(get_db)):
-    cards = db.query(MagicCard).all()
-    return cards
+@app.get("/cards/magic", response_model=list[MagicCardResponse])
+def get_magic_cards(name: str | None = None, db: Session = Depends(get_db)):
+    query = db.query(MagicCard)
+    if name:
+        query = query.filter(MagicCard.name.ilike(f"%{name}%"))
+    return query.all()
 
 
-@app.get("/magic/cards/{card_id}", response_model=MagicCardResponse)
-def get_magic_card(card_id: int, db: Session = Depends(get_db)):
-    card = db.query(MagicCard).filter(MagicCard.id == card_id).first()
-    if not card:
-        raise HTTPException(status_code=404, detail="Carta Magic no encontrada")
-    return card
-
-
-@app.post("/magic/cards", response_model=MagicCardResponse, status_code=status.HTTP_201_CREATED)
+@app.post("/cards/magic", response_model=MagicCardResponse, status_code=status.HTTP_201_CREATED)
 async def create_magic_card(card: MagicCardCreate, db: Session = Depends(get_db)):
     saved_name = card.name
     card_info = await get_card_info_from_scryfall(card.name)
@@ -110,60 +104,79 @@ async def create_magic_card(card: MagicCardCreate, db: Session = Depends(get_db)
         )
 
     db_card = MagicCard(name=saved_name, quantity=card.quantity)
-
     db.add(db_card)
     db.commit()
     db.refresh(db_card)
-
     return db_card
 
 
-@app.put("/magic/cards/{card_id}", response_model=MagicCardResponse)
-def update_magic_card(card_id: int, card_update: MagicCardUpdate, db: Session = Depends(get_db)):
+@app.post("/cards/magic/import", response_model=MagicImportResult, status_code=status.HTTP_201_CREATED)
+def import_magic_cards(cards: list[MagicCardCreate], db: Session = Depends(get_db)):
+    inserted = []
+    skipped = 0
+
+    for card in cards:
+        existing = db.query(MagicCard).filter(MagicCard.name == card.name).first()
+        if existing:
+            skipped += 1
+            continue
+        db_card = MagicCard(name=card.name, quantity=card.quantity)
+        db.add(db_card)
+        inserted.append(db_card)
+
+    db.commit()
+    for card in inserted:
+        db.refresh(card)
+
+    return MagicImportResult(inserted=len(inserted), skipped=skipped, cards=inserted)
+
+
+@app.get("/cards/magic/export", response_model=list[MagicCardResponse])
+def export_magic_cards(db: Session = Depends(get_db)):
+    return db.query(MagicCard).all()
+
+
+@app.patch("/cards/magic/{card_id}", response_model=MagicCardResponse)
+def update_magic_card_quantity(card_id: int, body: MagicCardQuantityUpdate, db: Session = Depends(get_db)):
     card = db.query(MagicCard).filter(MagicCard.id == card_id).first()
     if not card:
         raise HTTPException(status_code=404, detail="Carta Magic no encontrada")
-    
-    if card_update.quantity is not None:
-        card.quantity = card_update.quantity
-    if card_update.name is not None:
-        card.name = card_update.name
-    
+    card.quantity = body.quantity
     db.commit()
     db.refresh(card)
-    
     return card
 
 
-@app.delete("/magic/cards/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete("/cards/magic/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_magic_card(card_id: int, db: Session = Depends(get_db)):
     card = db.query(MagicCard).filter(MagicCard.id == card_id).first()
     if not card:
         raise HTTPException(status_code=404, detail="Carta Magic no encontrada")
-    
     db.delete(card)
     db.commit()
-    
     return None
 
 
 # ==================== POKEMON CARDS ====================
 
-@app.get("/pokemon/cards", response_model=list[PokemonCardResponse])
-def get_pokemon_cards(db: Session = Depends(get_db)):
-    cards = db.query(PokemonCard).all()
-    return cards
+@app.get("/cards/pokemon", response_model=list[PokemonCardResponse])
+def get_pokemon_cards(
+    name: str | None = None,
+    card_set: str | None = None,
+    card_number: str | None = None,
+    db: Session = Depends(get_db),
+):
+    query = db.query(PokemonCard)
+    if name:
+        query = query.filter(PokemonCard.name.ilike(f"%{name}%"))
+    if card_set:
+        query = query.filter(PokemonCard.card_set == card_set)
+    if card_number:
+        query = query.filter(PokemonCard.card_number == card_number)
+    return query.all()
 
 
-@app.get("/pokemon/cards/{card_id}", response_model=PokemonCardResponse)
-def get_pokemon_card(card_id: int, db: Session = Depends(get_db)):
-    card = db.query(PokemonCard).filter(PokemonCard.id == card_id).first()
-    if not card:
-        raise HTTPException(status_code=404, detail="Carta Pokemon no encontrada")
-    return card
-
-
-@app.post("/pokemon/cards", response_model=PokemonCardResponse, status_code=status.HTTP_201_CREATED)
+@app.post("/cards/pokemon", response_model=PokemonCardResponse, status_code=status.HTTP_201_CREATED)
 async def create_pokemon_card(card: PokemonCardCreate, db: Session = Depends(get_db)):
     card_info = await get_card_info_from_pokemon_tcg(card.name, card.card_set, card.card_number)
 
@@ -195,44 +208,65 @@ async def create_pokemon_card(card: PokemonCardCreate, db: Session = Depends(get
         card_set=saved_set,
         card_number=saved_number,
     )
-
     db.add(db_card)
     db.commit()
     db.refresh(db_card)
-
     return db_card
 
 
-@app.put("/pokemon/cards/{card_id}", response_model=PokemonCardResponse)
-def update_pokemon_card(card_id: int, card_update: PokemonCardUpdate, db: Session = Depends(get_db)):
+@app.post("/cards/pokemon/import", response_model=PokemonImportResult, status_code=status.HTTP_201_CREATED)
+def import_pokemon_cards(cards: list[PokemonCardCreate], db: Session = Depends(get_db)):
+    inserted = []
+    skipped = 0
+
+    for card in cards:
+        existing = db.query(PokemonCard).filter(
+            PokemonCard.name == card.name,
+            PokemonCard.card_set == card.card_set,
+            PokemonCard.card_number == card.card_number
+        ).first()
+        if existing:
+            skipped += 1
+            continue
+        db_card = PokemonCard(
+            name=card.name,
+            quantity=card.quantity,
+            card_set=card.card_set,
+            card_number=card.card_number,
+        )
+        db.add(db_card)
+        inserted.append(db_card)
+
+    db.commit()
+    for card in inserted:
+        db.refresh(card)
+
+    return PokemonImportResult(inserted=len(inserted), skipped=skipped, cards=inserted)
+
+
+@app.get("/cards/pokemon/export", response_model=list[PokemonCardResponse])
+def export_pokemon_cards(db: Session = Depends(get_db)):
+    return db.query(PokemonCard).all()
+
+
+@app.patch("/cards/pokemon/{card_id}", response_model=PokemonCardResponse)
+def update_pokemon_card_quantity(card_id: int, body: PokemonCardQuantityUpdate, db: Session = Depends(get_db)):
     card = db.query(PokemonCard).filter(PokemonCard.id == card_id).first()
     if not card:
         raise HTTPException(status_code=404, detail="Carta Pokemon no encontrada")
-    
-    if card_update.quantity is not None:
-        card.quantity = card_update.quantity
-    if card_update.name is not None:
-        card.name = card_update.name
-    if card_update.card_set is not None:
-        card.card_set = card_update.card_set
-    if card_update.card_number is not None:
-        card.card_number = card_update.card_number
-    
+    card.quantity = body.quantity
     db.commit()
     db.refresh(card)
-    
     return card
 
 
-@app.delete("/pokemon/cards/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete("/cards/pokemon/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_pokemon_card(card_id: int, db: Session = Depends(get_db)):
     card = db.query(PokemonCard).filter(PokemonCard.id == card_id).first()
     if not card:
         raise HTTPException(status_code=404, detail="Carta Pokemon no encontrada")
-    
     db.delete(card)
     db.commit()
-    
     return None
 
 
